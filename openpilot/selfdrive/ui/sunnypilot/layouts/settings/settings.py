@@ -34,6 +34,7 @@ if is_bluepilot():
   # BluePilot: external GPU settings
   from openpilot.selfdrive.ui.bp.layouts.settings.big_model import BigModelLayout
   # End BluePilot
+  from openpilot.selfdrive.ui.bp.layouts.settings.developer_bp import DeveloperLayoutBP as DeveloperLayoutSP  # adds external storage
 from openpilot.system.ui.lib.application import gui_app, MousePos
 from openpilot.system.ui.lib.multilang import tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
