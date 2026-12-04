@@ -27,6 +27,7 @@ env:
   MIRRORS: bp-dev
   CANDIDATE: bp-gs-preview
   STATE_DIR: ${{ github.workspace }}/state
+  FEATURES_FILE: ${{ github.workspace }}/auto/automation/features.txt
 
 jobs:
   sync:
@@ -61,8 +62,6 @@ jobs:
     - name: Sync and build the candidate
       id: prep
       working-directory: repo
-      env:
-        FEATURES_FILE: ${{ github.workspace }}/auto/automation/features.txt
       run: bash ../auto/automation/sync.sh prepare
 
     # The same steps as upstream's unit_tests job in tests.yaml.
@@ -107,6 +106,7 @@ jobs:
       run: env -u GITHUB_REPOSITORY tools/op.sh test
 
     - name: Publish
+      id: publish
       if: steps.prep.outputs.test_needed == 'true' && success()
       working-directory: repo
       run: bash ../auto/automation/sync.sh publish
@@ -119,5 +119,5 @@ jobs:
         RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         CANDIDATE_SHA: ${{ steps.prep.outputs.candidate }}
         SETUP_OUTCOME: ${{ steps.prep.outcome }}
-        BUILD_OUTCOME: ${{ (steps.setup.outcome == 'failure' || steps.build.outcome == 'failure' || steps.test.outcome == 'failure') && 'failure' || 'ok' }}
+        BUILD_OUTCOME: ${{ (steps.setup.outcome == 'failure' || steps.build.outcome == 'failure' || steps.test.outcome == 'failure' || steps.publish.outcome == 'failure') && 'failure' || 'ok' }}
       run: bash auto/automation/report.sh
