@@ -5,7 +5,7 @@
 #    and passes upstream's unit tests.
 # Anything it can't do on its own (a conflict, a feature upstream seems to have merged, failing tests) goes in one
 # issue labelled upstream-sync, and that run fails so GitHub notifies you. The car runs bp-gs, which only moves
-# when you run the "car branch (bp-gs)" workflow. See automation/README.md.
+# when you run the "car branch (bp-gs)" workflow. See CONTRIBUTING.md.
 name: fork sync
 
 on:
@@ -39,7 +39,7 @@ jobs:
         SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
       run: |
         if [ -z "$SYNC_TOKEN" ]; then
-          echo "::error::Add a SYNC_TOKEN repository secret first (see automation/README.md on the automation branch)."
+          echo "::error::Add a SYNC_TOKEN repository secret first (see CONTRIBUTING.md on the automation branch)."
           exit 1
         fi
 
