@@ -1,5 +1,5 @@
 # Keeps this fork on BluePilotDev/bluepilot bp-dev, every two hours:
-#  - bp-dev and bp-wip fast-forward to upstream (never force-pushed);
+#  - bp-dev fast-forwards to upstream (never force-pushed);
 #  - each branch in automation/features.txt is rebased onto upstream;
 #  - bp-gs-preview = upstream + all features, rebuilt; it and the rebased features are pushed only once bp-gs-preview builds
 #    and passes upstream's unit tests.
@@ -24,7 +24,7 @@ concurrency:
 env:
   UPSTREAM_URL: https://github.com/BluePilotDev/bluepilot.git
   UPSTREAM_BRANCH: bp-dev
-  MIRRORS: bp-dev bp-wip
+  MIRRORS: bp-dev
   CANDIDATE: bp-gs-preview
   STATE_DIR: ${{ github.workspace }}/state
 

@@ -4,15 +4,15 @@ This branch (`automation`, the fork's default branch, so its schedule runs) hold
 scripts. It shares no history with the code branches.
 
 Why not bp-wip as the default branch: GitHub only runs schedules from the default branch, so the workflow has
-to live there, and bp-wip is fast-forwarded to upstream verbatim (an extra workflow commit on it would stop the
-fast-forward). The workflow files are named fork-* because upstream already has an upstream-sync.yml, and two
+to live there, and a workflow commit on bp-wip would ride along into every build. The workflow files are named fork-* because upstream already has an upstream-sync.yml, and two
 files at one path count as one workflow on GitHub.
 
 ## Branches
 
 | Branch | What it is | Who moves it |
 |---|---|---|
-| `bp-dev`, `bp-wip` | BluePilotDev/bluepilot `bp-dev`, verbatim | **fork sync**, fast-forward only |
+| `bp-dev` | BluePilotDev/bluepilot `bp-dev`, verbatim; never commit to it | **fork sync**, fast-forward only |
+| `bp-wip` | your scratch work, on top of `bp-dev`; follows `bp-dev` when empty | **fork sync**, rebased |
 | `bp-egpu`, `bp-external-storage` | one feature each, on top of `bp-dev` | **fork sync**, rebased |
 | `bp-gs-preview` | `bp-dev` + every feature in `features.txt` | **fork sync**, only after it builds and passes the unit tests |
 | `bp-gs` | what the car runs | you, with **car branch (bp-gs)** |

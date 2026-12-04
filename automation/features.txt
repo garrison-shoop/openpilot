@@ -3,6 +3,10 @@
 # Each branch holds only its own commits on top of bp-dev. When upstream merges its own version of a
 # feature, delete its line here and retire the branch (the sync opens an issue when that looks likely).
 #
+# bp-wip is the scratch branch: whatever is committed on it rides along in bp-gs-preview; with nothing on it,
+# it just follows bp-dev.
+#
 # Retired 2026-12-03: bp-cangps, in favour of upstream's Car GPS fallback (#345).
+bp-wip
 bp-egpu
 bp-external-storage

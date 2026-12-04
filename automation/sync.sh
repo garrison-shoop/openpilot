@@ -12,7 +12,7 @@ set -euo pipefail
 
 : "${UPSTREAM_URL:?}" "${FEATURES_FILE:?}" "${STATE_DIR:?}"
 UPSTREAM_BRANCH=${UPSTREAM_BRANCH:-bp-dev}
-MIRRORS=${MIRRORS:-bp-dev bp-wip}
+MIRRORS=${MIRRORS:-bp-dev}
 CANDIDATE=${CANDIDATE:-bp-gs-preview}
 DRY_RUN=${DRY_RUN:-0}
 
@@ -79,6 +79,16 @@ prepare() {
       continue
     fi
     base=$(git merge-base "$old" "$up")
+    if [ "$base" = "$old" ]; then
+      # no commits of its own (e.g. bp-wip between pieces of work): keep it level with upstream, nothing to test
+      if [ "$old" != "$up" ]; then
+        echo "$f: no commits of its own, fast-forward"
+        push -q origin "--force-with-lease=refs/heads/$f:$old" "$up:refs/heads/$f"
+      else
+        echo "$f: no commits of its own, up to date"
+      fi
+      continue
+    fi
     if [ "$base" = "$up" ]; then
       new=$old
     else
