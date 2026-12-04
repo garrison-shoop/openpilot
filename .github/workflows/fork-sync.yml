@@ -1,4 +1,6 @@
-# Keeps this fork on BluePilotDev/bluepilot bp-dev, every two hours:
+# Keeps this fork on BluePilotDev/bluepilot bp-dev. GitHub can't trigger a workflow from a push to someone else's
+# repo, so it polls: every 10 minutes a few-second check (git ls-remote, no clone) compares the branch tips with the
+# last run's, and only a change runs the rest:
 #  - bp-dev fast-forwards to upstream (never force-pushed);
 #  - each branch in automation/features.txt is rebased onto upstream;
 #  - bp-gs-preview = upstream + all features, rebuilt; it and the rebased features are pushed only once bp-gs-preview builds
@@ -10,8 +12,8 @@ name: fork sync
 
 on:
   schedule:
-    - cron: '23 */2 * * *'
-  workflow_dispatch:
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:  # always runs in full, even when nothing changed
 
 permissions:
   contents: read
@@ -48,9 +50,38 @@ jobs:
       with:
         path: auto
 
+    - name: Check for changes
+      id: inputs
+      env:
+        FORK_URL: ${{ github.server_url }}/${{ github.repository }}.git
+        AUTOMATION_SHA: ${{ github.sha }}
+      run: echo "key=sync-inputs-$(bash auto/automation/fingerprint.sh remote)" >> "$GITHUB_OUTPUT"
+
+    - name: Look up the last run's inputs
+      id: last
+      uses: actions/cache/restore@v6
+      with:
+        path: ${{ env.STATE_DIR }}/fingerprint
+        key: ${{ steps.inputs.outputs.key }}
+        lookup-only: true
+
+    - name: Decide
+      id: decide
+      env:
+        HIT: ${{ steps.last.outputs.cache-hit }}
+        EVENT: ${{ github.event_name }}
+      run: |
+        if [ "$HIT" = true ] && [ "$EVENT" = schedule ]; then
+          echo "Nothing changed since the last run."
+          echo "run=false" >> "$GITHUB_OUTPUT"
+        else
+          echo "run=true" >> "$GITHUB_OUTPUT"
+        fi
+
     # Full history (rebases need it), no LFS. The token is the PAT: pushes of upstream commits that change
     # .github/workflows are refused to the built-in token.
     - name: Check out the fork
+      if: steps.decide.outputs.run == 'true'
       uses: actions/checkout@v7
       with:
         path: repo
@@ -61,6 +92,7 @@ jobs:
 
     - name: Sync and build the candidate
       id: prep
+      if: steps.decide.outputs.run == 'true'
       working-directory: repo
       run: bash ../auto/automation/sync.sh prepare
 
@@ -121,3 +153,23 @@ jobs:
         SETUP_OUTCOME: ${{ steps.prep.outcome }}
         BUILD_OUTCOME: ${{ (steps.setup.outcome == 'failure' || steps.build.outcome == 'failure' || steps.test.outcome == 'failure' || steps.publish.outcome == 'failure') && 'failure' || 'ok' }}
       run: bash auto/automation/report.sh
+
+    # What this run ended at (what it pushed, or what it saw), so the next poll skips while nothing moves. Saved
+    # even when the run fails: the same inputs would fail the same way, and Report has already said so. A manual
+    # run retries regardless.
+    - name: Remember the inputs
+      id: remember
+      if: always() && steps.prep.outcome != 'skipped'
+      env:
+        AUTOMATION_SHA: ${{ github.sha }}
+      run: |
+        mkdir -p "$STATE_DIR"
+        echo "key=sync-inputs-$(FINGERPRINT_LOG="$STATE_DIR/fingerprint" bash auto/automation/fingerprint.sh run)" >> "$GITHUB_OUTPUT"
+
+    - name: Save the inputs
+      if: always() && steps.remember.outcome == 'success'
+      continue-on-error: true  # the same key saved twice is harmless
+      uses: actions/cache/save@v6
+      with:
+        path: ${{ env.STATE_DIR }}/fingerprint
+        key: ${{ steps.remember.outputs.key }}

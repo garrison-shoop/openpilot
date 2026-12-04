@@ -21,6 +21,8 @@ PROBLEMS=$STATE_DIR/problems.md
 
 out() { echo "$1=$2"; if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "$1=$2" >> "$GITHUB_OUTPUT"; fi; }
 problem() { printf '%s\n\n' "$*" >> "$PROBLEMS"; printf 'PROBLEM: %s\n' "$*" >&2; }
+# $STATE_DIR/seen: the tip each branch ends the run at, for fingerprint.sh (later lines win)
+seen() { echo "$1 ${2:--}" >> "$STATE_DIR/seen"; }
 push() { if [ "$DRY_RUN" = 1 ]; then echo "dry run, skipped: git push $*"; else git push "$@"; fi; }
 features() { grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$FEATURES_FILE" || true; }
 remote_sha() { git rev-parse -q --verify "refs/remotes/origin/$1^{commit}" || true; }
@@ -44,6 +46,7 @@ prepare() {
   : > "$PROBLEMS"
   : > "$STATE_DIR/features"
   : > "$STATE_DIR/candidate"
+  : > "$STATE_DIR/seen"
   git config user.name >/dev/null || git config user.name "upstream-sync"
   git config user.email >/dev/null || git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
@@ -52,6 +55,8 @@ prepare() {
   local up
   up=$(git rev-parse "refs/remotes/upstream/$UPSTREAM_BRANCH")
   echo "upstream $UPSTREAM_BRANCH: $(git log -1 --format='%h %s' "$up")"
+  seen upstream "$up"
+  seen "$CANDIDATE" "$(remote_sha "$CANDIDATE")"
 
   # 1. mirrors: fast-forward only
   local m cur
@@ -59,12 +64,16 @@ prepare() {
     cur=$(remote_sha "$m")
     if [ -z "$cur" ]; then
       echo "$m: not on the fork, skipped"
+      seen "$m" ""
     elif [ "$cur" = "$up" ]; then
       echo "$m: up to date"
+      seen "$m" "$up"
     elif git merge-base --is-ancestor "$cur" "$up"; then
       echo "$m: fast-forward by $(git rev-list --count "$cur..$up") commit(s)"
       push -q origin "--force-with-lease=refs/heads/$m:$cur" "$up:refs/heads/$m"
+      seen "$m" "$up"
     else
+      seen "$m" "$cur"
       problem "**$m** has $(git rev-list --count "$up..$cur") commit(s) that upstream doesn't, so it wasn't fast-forwarded. Move them to a feature branch, then reset $m to upstream."
     fi
   done
@@ -73,6 +82,7 @@ prepare() {
   local blocked=0 changed=0 f old base new files
   for f in $(features); do
     old=$(remote_sha "$f")
+    seen "$f" "$old"  # until it's pushed
     if [ -z "$old" ]; then
       problem "**$f** is listed in automation/features.txt but isn't a branch on the fork."
       blocked=1
@@ -87,6 +97,7 @@ prepare() {
       else
         echo "$f: no commits of its own, up to date"
       fi
+      seen "$f" "$up"
       continue
     fi
     if [ "$base" = "$up" ]; then
@@ -166,6 +177,8 @@ publish() {
     return
   fi
   push --atomic origin "${args[@]}"
+  while read -r f old new; do seen "$f" "$new"; done < "$STATE_DIR/features"
+  if [ -s "$STATE_DIR/candidate" ]; then read -r f old new < "$STATE_DIR/candidate"; seen "$f" "$new"; fi
 }
 
 case "${1:-}" in

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Keeps one open issue (label upstream-sync) describing what blocks the sync, and closes it once a run is
-# clean. Fails the run only when the problem is new, so a conflict that waits on you emails once, not every
-# two hours. Needs GH_TOKEN (issues: write), REPO, RUN_URL, STATE_DIR; BUILD_OUTCOME and CANDIDATE_SHA optional.
+# clean. Fails the run only when the problem is new, so a conflict that waits on you emails once, not on every
+# run. Needs GH_TOKEN (issues: write), REPO, RUN_URL, STATE_DIR; BUILD_OUTCOME and CANDIDATE_SHA optional.
 set -euo pipefail
 
 LABEL=upstream-sync

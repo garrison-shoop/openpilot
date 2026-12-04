@@ -6,12 +6,12 @@ and keeps up with upstream automatically. This guide is for people and AI agents
 create a branch, push or change the automation.
 
 **In one sentence:** upstream `bp-dev` is mirrored, each feature lives on its own branch of commits on top of
-it, a workflow rebuilds and tests `bp-gs-preview` from those every two hours, and the car runs `bp-gs`, which only
+it, a workflow rebuilds and tests `bp-gs-preview` from those within about 10 minutes of any change, and the car runs `bp-gs`, which only
 moves when the owner promotes a build.
 
 ```
 BluePilotDev/bluepilot bp-dev
-        │  fast-forward, every 2 h
+        │  fast-forward, within ~10 min
         ▼
       bp-dev ──────────────┬──────────────┬─────────────────────┐
         │                  │              │                     │
@@ -112,8 +112,15 @@ can be undone.
 
 ## What the sync does
 
-[`fork-sync.yml`](.github/workflows/fork-sync.yml) runs every two hours (`23 */2 * * *`) and on demand, running
-[`automation/sync.sh`](automation/sync.sh):
+[`fork-sync.yml`](.github/workflows/fork-sync.yml) runs every 10 minutes and on demand. GitHub can't trigger a
+workflow from a push to someone else's repository (a webhook on BluePilotDev/bluepilot would need admin access
+there), so it polls, cheaply: [`automation/fingerprint.sh`](automation/fingerprint.sh) lists the branch tips
+with `git ls-remote` (upstream `bp-dev`, the mirror, every feature, `bp-gs-preview`) and hashes them with
+`features.txt` and the automation branch's commit. If a previous run already ended at exactly those inputs, the
+run stops after a few seconds. So a push upstream, a push to a feature branch or an edit here is picked up
+within about 10 minutes (GitHub's schedule can lag at busy times). A manual run always runs in full.
+
+When something changed, it runs [`automation/sync.sh`](automation/sync.sh):
 
 1. **Mirror:** fast-forwards `bp-dev` to upstream and pushes it immediately (it is upstream verbatim). If
    `bp-dev` has commits upstream lacks, it stops and reports instead of overwriting them.
@@ -126,7 +133,7 @@ can be undone.
    with `--force-with-lease` against the tip it started from.
 6. **Report** ([`automation/report.sh`](automation/report.sh)): problems go in a single open issue labelled
    `upstream-sync`. The run fails, and GitHub notifies the owner, only when the problem is new, so a
-   conflict waiting for a human emails once, not every two hours. A clean run closes the issue.
+   conflict waiting for a human emails once, not every run. A clean run closes the issue.
 
 If anything fails, only `bp-dev` has moved: the features and `bp-gs-preview` keep their last good state.
 
@@ -188,10 +195,11 @@ Files on this branch:
 
 | File | Purpose |
 |---|---|
-| `.github/workflows/fork-sync.yml` | The two-hourly sync. Settings at the top: `UPSTREAM_URL`, `UPSTREAM_BRANCH`, `MIRRORS`, `CANDIDATE`. |
+| `.github/workflows/fork-sync.yml` | The sync (polls every 10 minutes). Settings at the top: `UPSTREAM_URL`, `UPSTREAM_BRANCH`, `MIRRORS`, `CANDIDATE`. |
 | `.github/workflows/fork-car.yml` | Promote / rollback of `bp-gs`. |
 | `automation/features.txt` | The feature list, in apply order. |
-| `automation/sync.sh` | `prepare` (mirror, rebase, build the candidate) and `publish` (the push). |
+| `automation/sync.sh` | `prepare` (mirror, rebase, build the candidate) and `publish` (the push). Records the tips it ends at in `$STATE_DIR/seen`. |
+| `automation/fingerprint.sh` | The inputs hash: `remote` (ls-remote, at the start) or `run` (from `seen`, at the end). The end-of-run hash is saved as an Actions cache key, `sync-inputs-<hash>`; it records what the run pushed or saw, not a fresh listing, so a push made during a run still triggers the next one. |
 | `automation/report.sh` | The `upstream-sync` issue. |
 | `automation/car.sh` | Promote / rollback through the GitHub API. |
 
