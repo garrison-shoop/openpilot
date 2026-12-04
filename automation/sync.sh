@@ -145,7 +145,7 @@ prepare() {
     return
   fi
   git update-ref "refs/auto/$CANDIDATE" "$cand"
-  echo "$CANDIDATE $cand_old $cand" > "$STATE_DIR/candidate"
+  echo "$CANDIDATE ${cand_old:--} $cand" > "$STATE_DIR/candidate"  # "-": no such branch yet
   echo "$CANDIDATE: new candidate $(git rev-parse --short "$cand") on upstream $(git rev-parse --short "$up")"
   out candidate "$cand"
   out test_needed true
@@ -158,6 +158,7 @@ publish() {
   done < "$STATE_DIR/features"
   if [ -s "$STATE_DIR/candidate" ]; then
     read -r f old new < "$STATE_DIR/candidate"
+    if [ "$old" = - ]; then old=; fi
     args+=("--force-with-lease=refs/heads/$f:$old" "$new:refs/heads/$f")
   fi
   if [ "${#args[@]}" -eq 0 ]; then
