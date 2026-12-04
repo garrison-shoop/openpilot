@@ -102,7 +102,9 @@ jobs:
       working-directory: repo
       env:
         RAYLIB_BACKEND: headless
-      run: tools/op.sh test
+      # Upstream's .github/bpx_sync.py takes its repo from GITHUB_REPOSITORY (default BluePilotDev/bluepilot) and its
+      # tests expect upstream's name, so in this fork they'd fail on the name alone.
+      run: env -u GITHUB_REPOSITORY tools/op.sh test
 
     - name: Publish
       if: steps.prep.outputs.test_needed == 'true' && success()
