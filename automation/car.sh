@@ -7,8 +7,8 @@
 set -euo pipefail
 
 : "${REPO:?}"
-CAR_BRANCH=${CAR_BRANCH:-bp-car}
-REF=${REF:-bp-next}
+CAR_BRANCH=${CAR_BRANCH:-bp-gs}
+REF=${REF:-bp-gs-preview}
 ts=$(date -u +%Y%m%d-%H%M%S)
 
 say() { echo "$*"; if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "$*" >> "$GITHUB_STEP_SUMMARY"; fi; }

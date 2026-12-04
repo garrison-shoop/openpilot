@@ -1,4 +1,4 @@
-# Feature branches kept on top of upstream bp-dev. bp-next = upstream + these, applied in this order.
+# Feature branches kept on top of upstream bp-dev. bp-gs-preview = upstream + these, applied in this order.
 #
 # Each branch holds only its own commits on top of bp-dev. When upstream merges its own version of a
 # feature, delete its line here and retire the branch (the sync opens an issue when that looks likely).

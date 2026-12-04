@@ -1,9 +1,9 @@
-# Moves bp-car, the branch the car runs. Run it from the Actions tab (the GitHub mobile app works too).
-#   promote: bp-car = the chosen ref (default bp-next). The old build is kept as tag car/<time>.
-#   rollback: bp-car = the previous build. The rejected one is kept as tag car-rejected/<time>.
+# Moves bp-gs, the branch the car runs. Run it from the Actions tab (the GitHub mobile app works too).
+#   promote: bp-gs = the chosen ref (default bp-gs-preview). The old build is kept as tag car/<time>.
+#   rollback: bp-gs = the previous build. The rejected one is kept as tag car-rejected/<time>.
 # The device picks the change up at its next update check; it installs on the reboot after that.
-name: car branch
-run-name: ${{ inputs.action }} bp-car
+name: car branch (bp-gs)
+run-name: ${{ inputs.action }} bp-gs
 
 on:
   workflow_dispatch:
@@ -15,13 +15,13 @@ on:
         default: promote
       ref:
         description: what to promote (branch, tag or commit); ignored for rollback
-        default: bp-next
+        default: bp-gs-preview
 
 permissions:
   contents: read
 
 concurrency:
-  group: car-branch
+  group: fork-car
 
 jobs:
   car:

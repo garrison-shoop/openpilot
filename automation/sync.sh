@@ -13,7 +13,7 @@ set -euo pipefail
 : "${UPSTREAM_URL:?}" "${FEATURES_FILE:?}" "${STATE_DIR:?}"
 UPSTREAM_BRANCH=${UPSTREAM_BRANCH:-bp-dev}
 MIRRORS=${MIRRORS:-bp-dev bp-wip}
-CANDIDATE=${CANDIDATE:-bp-next}
+CANDIDATE=${CANDIDATE:-bp-gs-preview}
 DRY_RUN=${DRY_RUN:-0}
 
 mkdir -p "$STATE_DIR"

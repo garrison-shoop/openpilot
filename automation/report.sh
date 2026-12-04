@@ -8,7 +8,7 @@ LABEL=upstream-sync
 TITLE="Upstream sync needs attention"
 body=$(cat "$STATE_DIR/problems.md" 2>/dev/null || true)
 if [ "${BUILD_OUTCOME:-skipped}" = failure ]; then
-  body+="**bp-next** candidate ${CANDIDATE_SHA:0:10} failed its build or unit tests, so nothing but the mirror branches was pushed. The log is in the run linked below."$'\n'
+  body+="**bp-gs-preview** candidate ${CANDIDATE_SHA:0:10} failed its build or unit tests, so nothing but the mirror branches was pushed. The log is in the run linked below."$'\n'
 fi
 if [ "${SETUP_OUTCOME:-success}" = failure ]; then
   body+="The sync itself failed before it could check the branches; see the run linked below."$'\n'

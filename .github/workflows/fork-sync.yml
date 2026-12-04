@@ -1,12 +1,12 @@
 # Keeps this fork on BluePilotDev/bluepilot bp-dev, every two hours:
 #  - bp-dev and bp-wip fast-forward to upstream (never force-pushed);
 #  - each branch in automation/features.txt is rebased onto upstream;
-#  - bp-next = upstream + all features, rebuilt; it and the rebased features are pushed only once bp-next builds
+#  - bp-gs-preview = upstream + all features, rebuilt; it and the rebased features are pushed only once bp-gs-preview builds
 #    and passes upstream's unit tests.
 # Anything it can't do on its own (a conflict, a feature upstream seems to have merged, failing tests) goes in one
-# issue labelled upstream-sync, and that run fails so GitHub notifies you. The car runs bp-car, which only moves
-# when you run the "car branch" workflow. See automation/README.md.
-name: upstream sync
+# issue labelled upstream-sync, and that run fails so GitHub notifies you. The car runs bp-gs, which only moves
+# when you run the "car branch (bp-gs)" workflow. See automation/README.md.
+name: fork sync
 
 on:
   schedule:
@@ -18,14 +18,14 @@ permissions:
   issues: write
 
 concurrency:
-  group: upstream-sync
+  group: fork-sync
   cancel-in-progress: false
 
 env:
   UPSTREAM_URL: https://github.com/BluePilotDev/bluepilot.git
   UPSTREAM_BRANCH: bp-dev
   MIRRORS: bp-dev bp-wip
-  CANDIDATE: bp-next
+  CANDIDATE: bp-gs-preview
   STATE_DIR: ${{ github.workspace }}/state
 
 jobs:
