@@ -1,0 +1,121 @@
+# Keeps this fork on BluePilotDev/bluepilot bp-dev, every two hours:
+#  - bp-dev and bp-wip fast-forward to upstream (never force-pushed);
+#  - each branch in automation/features.txt is rebased onto upstream;
+#  - bp-next = upstream + all features, rebuilt; it and the rebased features are pushed only once bp-next builds
+#    and passes upstream's unit tests.
+# Anything it can't do on its own (a conflict, a feature upstream seems to have merged, failing tests) goes in one
+# issue labelled upstream-sync, and that run fails so GitHub notifies you. The car runs bp-car, which only moves
+# when you run the "car branch" workflow. See automation/README.md.
+name: upstream sync
+
+on:
+  schedule:
+    - cron: '23 */2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_URL: https://github.com/BluePilotDev/bluepilot.git
+  UPSTREAM_BRANCH: bp-dev
+  MIRRORS: bp-dev bp-wip
+  CANDIDATE: bp-next
+  STATE_DIR: ${{ github.workspace }}/state
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+    - name: Check the token
+      env:
+        SYNC_TOKEN: ${{ secrets.SYNC_TOKEN }}
+      run: |
+        if [ -z "$SYNC_TOKEN" ]; then
+          echo "::error::Add a SYNC_TOKEN repository secret first (see automation/README.md on the automation branch)."
+          exit 1
+        fi
+
+    - name: Check out the automation scripts
+      uses: actions/checkout@v7
+      with:
+        path: auto
+
+    # Full history (rebases need it), no LFS. The token is the PAT: pushes of upstream commits that change
+    # .github/workflows are refused to the built-in token.
+    - name: Check out the fork
+      uses: actions/checkout@v7
+      with:
+        path: repo
+        ref: ${{ env.UPSTREAM_BRANCH }}
+        fetch-depth: 0
+        lfs: false
+        token: ${{ secrets.SYNC_TOKEN }}
+
+    - name: Sync and build the candidate
+      id: prep
+      working-directory: repo
+      env:
+        FEATURES_FILE: ${{ github.workspace }}/auto/automation/features.txt
+      run: bash ../auto/automation/sync.sh prepare
+
+    # The same steps as upstream's unit_tests job in tests.yaml.
+    - name: Check out the candidate
+      if: steps.prep.outputs.test_needed == 'true'
+      working-directory: repo
+      run: |
+        git checkout -q --detach "refs/auto/$CANDIDATE"
+        git submodule update --init --recursive
+
+    - name: Set up
+      id: setup
+      if: steps.prep.outputs.test_needed == 'true'
+      working-directory: repo
+      run: |
+        ./tools/op.sh setup
+        sudo apt-get install -y --no-install-recommends libgles2 libegl1
+
+    - name: Restore scons cache
+      if: steps.prep.outputs.test_needed == 'true'
+      uses: actions/cache@v6
+      with:
+        path: /tmp/scons_cache
+        key: scons-${{ runner.os }}-sync-${{ steps.prep.outputs.candidate }}
+        restore-keys: scons-${{ runner.os }}-sync-
+
+    - name: Build
+      id: build
+      if: steps.prep.outputs.test_needed == 'true'
+      working-directory: repo
+      run: scons
+
+    - name: Unit tests
+      id: test
+      if: steps.prep.outputs.test_needed == 'true'
+      timeout-minutes: 30
+      working-directory: repo
+      env:
+        RAYLIB_BACKEND: headless
+      run: tools/op.sh test
+
+    - name: Publish
+      if: steps.prep.outputs.test_needed == 'true' && success()
+      working-directory: repo
+      run: bash ../auto/automation/sync.sh publish
+
+    - name: Report
+      if: always() && steps.prep.outcome != 'skipped'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        CANDIDATE_SHA: ${{ steps.prep.outputs.candidate }}
+        SETUP_OUTCOME: ${{ steps.prep.outcome }}
+        BUILD_OUTCOME: ${{ (steps.setup.outcome == 'failure' || steps.build.outcome == 'failure' || steps.test.outcome == 'failure') && 'failure' || 'ok' }}
+      run: bash auto/automation/report.sh

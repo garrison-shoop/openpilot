@@ -1,0 +1,37 @@
+# Moves bp-car, the branch the car runs. Run it from the Actions tab (the GitHub mobile app works too).
+#   promote: bp-car = the chosen ref (default bp-next). The old build is kept as tag car/<time>.
+#   rollback: bp-car = the previous build. The rejected one is kept as tag car-rejected/<time>.
+# The device picks the change up at its next update check; it installs on the reboot after that.
+name: car branch
+run-name: ${{ inputs.action }} bp-car
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: promote a build to the car, or roll back to the previous one
+        type: choice
+        options: [promote, rollback]
+        default: promote
+      ref:
+        description: what to promote (branch, tag or commit); ignored for rollback
+        default: bp-next
+
+permissions:
+  contents: read
+
+concurrency:
+  group: car-branch
+
+jobs:
+  car:
+    runs-on: ubuntu-24.04
+    steps:
+    - uses: actions/checkout@v7
+    - name: ${{ inputs.action }}
+      env:
+        GH_TOKEN: ${{ secrets.SYNC_TOKEN }}
+        REPO: ${{ github.repository }}
+        REF: ${{ inputs.ref }}
+        ACTION: ${{ inputs.action }}
+      run: bash automation/car.sh "$ACTION"
