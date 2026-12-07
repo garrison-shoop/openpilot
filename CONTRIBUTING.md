@@ -189,6 +189,18 @@ The code branches follow upstream BluePilot's conventions; their `AGENTS.md` is 
   go-ahead.
 - To read this guide from a code branch: `git show origin/automation:CONTRIBUTING.md`.
 
+## The conflict agent
+
+The owner's Hermes agent checks the `upstream-sync` issue every 2 hours and follows
+[`automation/agents/resolve-sync-conflict.md`](automation/agents/resolve-sync-conflict.md):
+
+- **Simple conflicts:** both sides only added lines at the same spot, 3 blocks or fewer, nothing safety-critical,
+  and the feature's change stays identical. Hermes fixes these itself, pushes the feature branch and runs the sync.
+- **Everything else:** handed to the owner in Discord, with a brief ready to paste into Claude Code.
+
+Hermes marks each issue fingerprint it has handled with a `<!-- hermes:... -->` comment on the issue. Change its
+behaviour by editing that playbook, not by telling Hermes in chat.
+
 ## Maintaining the automation
 
 Files on this branch:
