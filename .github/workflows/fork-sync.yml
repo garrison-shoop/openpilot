@@ -13,7 +13,14 @@ name: fork sync
 on:
   schedule:
     - cron: '7,17,27,37,47,57 * * * *'
-  workflow_dispatch:  # always runs in full, even when nothing changed
+  # Also how an outside timer starts the check (Home Assistant; see CONTRIBUTING.md), since GitHub's own schedule
+  # fires unreliably in this fork. The Run button leaves force on; the timer sends force=false.
+  workflow_dispatch:
+    inputs:
+      force:
+        description: run the full sync even if nothing changed since the last run
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -84,9 +91,9 @@ jobs:
       id: decide
       env:
         HIT: ${{ steps.last.outputs.cache-hit }}
-        EVENT: ${{ github.event_name }}
+        FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
       run: |
-        if [ "$HIT" = true ] && [ "$EVENT" = schedule ]; then
+        if [ "$HIT" = true ] && [ "$FORCE" != true ]; then
           echo "Nothing changed since the last run."
           echo "run=false" >> "$GITHUB_OUTPUT"
         else
