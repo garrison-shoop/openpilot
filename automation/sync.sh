@@ -110,9 +110,18 @@ prepare() {
         new=$(git rev-parse HEAD)
       else
         files=$(conflicted)
-        git rebase --abort
-        # shellcheck disable=SC2086
-        problem "$(conflict_report "$f" "$base" "$up" $files)"
+        sed 's/^/  rebase: /' "$STATE_DIR/rebase-$f.log"
+        if git rev-parse -q --verify REBASE_HEAD >/dev/null || [ -d "$(git rev-parse --git-path rebase-merge)" ]; then
+          git rebase --abort
+        fi
+        if [ -n "$files" ]; then
+          # shellcheck disable=SC2086
+          problem "$(conflict_report "$f" "$base" "$up" $files)"
+        else
+          # not a conflict: the rebase couldn't start or stopped for another reason (the log says which)
+          problem "**$f**: the rebase onto upstream failed without a conflict, so this is a sync problem, not the feature's. git said:"$'\n\n```\n'"$(tail -n 20 "$STATE_DIR/rebase-$f.log")"$'\n```'
+        fi
+        git reset -q --hard
         blocked=1
         continue
       fi
