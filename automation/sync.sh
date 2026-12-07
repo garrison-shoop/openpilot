@@ -23,7 +23,9 @@ out() { echo "$1=$2"; if [ -n "${GITHUB_OUTPUT:-}" ]; then echo "$1=$2" >> "$GIT
 problem() { printf '%s\n\n' "$*" >> "$PROBLEMS"; printf 'PROBLEM: %s\n' "$*" >&2; }
 # $STATE_DIR/seen: the tip each branch ends the run at, for fingerprint.sh (later lines win)
 seen() { echo "$1 ${2:--}" >> "$STATE_DIR/seen"; }
-push() { if [ "$DRY_RUN" = 1 ]; then echo "dry run, skipped: git push $*"; else git push "$@"; fi; }
+# --no-verify: skip git-lfs's pre-push hook. Upstream's LFS objects live on sunnypilot's Hugging Face store (.lfsconfig),
+# where devices fetch them from; this fork pushes only the commits, and has no login there to upload to.
+push() { if [ "$DRY_RUN" = 1 ]; then echo "dry run, skipped: git push --no-verify $*"; else git push --no-verify "$@"; fi; }
 features() { grep -v -e '^[[:space:]]*#' -e '^[[:space:]]*$' "$FEATURES_FILE" || true; }
 remote_sha() { git rev-parse -q --verify "refs/remotes/origin/$1^{commit}" || true; }
 conflicted() { git diff --name-only --diff-filter=U; }
