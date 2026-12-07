@@ -207,6 +207,11 @@ Files on this branch:
   repository only, with **Contents** and **Workflows** read/write. Workflows write is needed because upstream
   commits change `.github/workflows/`, which the built-in Actions token may not push. When it expires, both
   workflows fail at their first push: make a new token and replace the secret.
+- **Upstream's workflows are off in this fork.** They arrive with upstream's code, and pushes to `bp-dev` would
+  start them, but they do nothing useful here. Background jobs in a fork are also what makes GitHub switch a fork's
+  Actions off ("workflows aren't being run on this forked repository"); if that banner appears, re-enable Actions in
+  the Actions tab. Every sync run disables any active workflow that isn't `fork-*`, which is why it needs
+  `actions: write`. To use one of upstream's workflows here, rename it to `fork-<name>.yml` on this branch.
 - **Workflow names:** ours are `fork-*.yml` because upstream already has `upstream-sync.yml`, and GitHub treats
   two files at the same path as one workflow.
 - **Upstream's tests in a fork:** the test step unsets `GITHUB_REPOSITORY`, because upstream's `bpx_sync`
