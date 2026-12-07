@@ -207,6 +207,38 @@ Files on this branch:
   repository only, with **Contents** and **Workflows** read/write. Workflows write is needed because upstream
   commits change `.github/workflows/`, which the built-in Actions token may not push. When it expires, both
   workflows fail at their first push: make a new token and replace the secret.
+- **What starts the sync:** GitHub's own schedule fires only now and then in this fork (2 of about 100 slots on
+  a normal day), so Home Assistant starts it every 10 minutes through the API, with `force=false`, which keeps a run
+  with nothing new down to the ~15-second check. The schedule stays as a backstop. Home Assistant needs its own
+  fine-grained token: this repository only, **Actions: read and write**, nothing else. Its config:
+
+  ```yaml
+  # secrets.yaml
+  github_fork_sync_auth: "Bearer github_pat_..."
+
+  # configuration.yaml
+  rest_command:
+    fork_sync:
+      url: https://api.github.com/repos/garrison-shoop/openpilot/actions/workflows/fork-sync.yml/dispatches
+      method: POST
+      headers:
+        Authorization: !secret github_fork_sync_auth
+        Accept: application/vnd.github+json
+        X-GitHub-Api-Version: "2022-11-28"
+      content_type: application/json
+      payload: '{"ref": "automation", "inputs": {"force": "false"}}'
+
+  # automations.yaml
+  - alias: Fork sync check
+    triggers:
+      - trigger: time_pattern
+        minutes: "/10"
+    actions:
+      - action: rest_command.fork_sync
+  ```
+
+  GitHub answers a good call with `204 No Content`. A `401` means the token expired; a `403` or `404` means it
+  lacks Actions write or this repository.
 - **Upstream's workflows are off in this fork.** They arrive with upstream's code, and pushes to `bp-dev` would
   start them, but they do nothing useful here. Background jobs in a fork are also what makes GitHub switch a fork's
   Actions off ("workflows aren't being run on this forked repository"); if that banner appears, re-enable Actions in
