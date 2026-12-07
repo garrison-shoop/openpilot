@@ -49,6 +49,15 @@ prepare() {
   : > "$STATE_DIR/features"
   : > "$STATE_DIR/candidate"
   : > "$STATE_DIR/seen"
+  # No LFS in this clone: it never needs the large files, and upstream sometimes commits a file its .gitattributes
+  # sends to LFS as a plain blob (e.g. the *.npz QR fixtures from openpilot #38814). With git-lfs's filters on, such a
+  # file always reads as modified, and git refuses to rebase. Pass-through filters keep every file exactly as
+  # committed (LFS pointers stay pointers, as with `lfs: false`).
+  git config filter.lfs.process ""
+  git config filter.lfs.clean cat
+  git config filter.lfs.smudge cat
+  git config filter.lfs.required false
+  git reset -q --hard
   git config user.name >/dev/null || git config user.name "upstream-sync"
   git config user.email >/dev/null || git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
