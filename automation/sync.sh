@@ -111,6 +111,7 @@ prepare() {
       else
         files=$(conflicted)
         sed 's/^/  rebase: /' "$STATE_DIR/rebase-$f.log"
+        git status --short | head -20 | sed 's/^/  status: /'
         if git rev-parse -q --verify REBASE_HEAD >/dev/null || [ -d "$(git rev-parse --git-path rebase-merge)" ]; then
           git rebase --abort
         fi
