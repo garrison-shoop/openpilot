@@ -26,6 +26,13 @@ the owner with a clear brief. Most runs find nothing to do. Then you do nothing 
   Actions, all read and write. Check with `gh auth status`.
 - A clone: `git clone https://github.com/garrison-shoop/openpilot.git ~/bp-fork` (no LFS needed: set
   `GIT_LFS_SKIP_SMUDGE=1`), with `git -C ~/bp-fork config merge.conflictStyle diff3`.
+- LFS filters off in that clone, or git refuses to rebase. Upstream has committed files its `.gitattributes` sends to
+  LFS as plain files (e.g. `*.npz` test fixtures), and with git-lfs active they always read as modified:
+  ```sh
+  cd ~/bp-fork && git config filter.lfs.process "" && git config filter.lfs.clean cat \
+    && git config filter.lfs.smudge cat && git config filter.lfs.required false && git reset -q --hard
+  ```
+  Check: `git status --short` prints nothing.
 
 ## 1. Is there anything to do?
 
