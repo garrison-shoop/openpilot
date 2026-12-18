@@ -176,7 +176,7 @@ The code branches follow upstream BluePilot's conventions; their `AGENTS.md` is 
 
 ## For AI agents
 
-- **Never** commit to or push `bp-dev`, `bp-gs-preview` or `bp-gs`, and never force-push anything without
+- **Never** commit to or push `bp-dev`, `bp-gs-preview` or `bp-gs` (Hermes's `hermes/proposal-*` branches are scratch space for its proposals), and never force-push anything without
   `--force-with-lease`. Moving `bp-gs` is the owner's call: suggest the promote, don't run it.
 - Start new work from `origin/bp-dev` on a `bp-<feature>` branch (or `bp-wip`), and add it to
   `automation/features.txt` so it reaches `bp-gs-preview`.
@@ -197,6 +197,9 @@ The owner's Hermes agent checks the `upstream-sync` issue every 2 hours and foll
 - **Simple conflicts:** both sides only added lines at the same spot, 3 blocks or fewer, nothing safety-critical,
   and the feature's change stays identical. Hermes fixes these itself, pushes the feature branch and runs the sync.
 - **Everything else:** handed to the owner in Discord, with a brief ready to paste into Claude Code.
+- **A feature breaks one of upstream's tests:** Hermes drafts a small fix in the feature's own files (never a test,
+  never upstream's code), pushes it to a `hermes/proposal-<fingerprint>` branch, and posts the diff in Discord. It
+  pushes the fix to the feature branch only after the owner replies `apply #<issue>`.
 
 Hermes marks each issue fingerprint it has handled with a `<!-- hermes:... -->` comment on the issue. Change its
 behaviour by editing that playbook, not by telling Hermes in chat.

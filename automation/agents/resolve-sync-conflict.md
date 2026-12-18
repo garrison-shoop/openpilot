@@ -7,16 +7,22 @@ each run, since it changes:
 
 **Your job:** when the fork's sync is blocked because one of the owner's feature branches no longer applies
 cleanly on top of upstream, fix it yourself if the conflict is *simple* (defined below), and otherwise hand it to
-the owner with a clear brief. Most runs find nothing to do. Then you do nothing and post nothing.
+the owner with a clear brief. When a feature makes one of upstream's tests fail, attach a proposed fix to the brief
+and apply it only when the owner approves (steps 4a and 6). Most runs find nothing to do. Then you do nothing and
+post nothing.
 
 ## Hard rules
 
-- Only ever push a branch named in a "conflicts with upstream" item of the open issue (a feature branch in
-  `automation/features.txt`), and only with `--force-with-lease`. Never push `bp-dev`, `bp-gs-preview`, `bp-gs` or
-  `automation`. Never run the "car branch (bp-gs)" workflow. Never edit `features.txt`, and never delete or rename a
+- Push only:
+  - a feature branch named in a "conflicts with upstream" item of the open issue, after a simple resolution (step 2);
+  - a feature branch the owner approved a proposal for (step 6);
+  - your own `hermes/proposal-*` branches (step 4a), which you may also delete.
+
+  Always with `--force-with-lease`. Never push `bp-dev`, `bp-gs-preview`, `bp-gs` or `automation`. Never run the "car branch (bp-gs)" workflow. Never edit `features.txt`, and never delete or rename a
   branch.
 - Resolve conflicts only: no refactors, no "improvements", no formatting changes.
 - One attempt per issue fingerprint. If anything is unclear, hand off. Handing off is never wrong.
+- Never change a test file, and never change upstream's code: fixes go in the feature's own files only.
 - Post to Discord only when you pushed a fix or when the owner needs to decide something. Never post "nothing to do".
 - Never paste tokens or secrets anywhere.
 
@@ -45,10 +51,12 @@ gh issue list -R garrison-shoop/openpilot --label upstream-sync --state open --j
 - If any comment on the issue contains `<!-- hermes:XXXX -->` for that same fingerprint, you already handled
   it: stop silently.
 - Make a list of the issue's items. Each item starts with a bold branch name. Only items that read
-  **"`<branch>` conflicts with upstream in:"** are yours to try. Hand off every other kind of item (see step 4):
-  "conflicts with the features listed before it", "every one of its commits is already in upstream", "failed its
-  build, its unit tests or the push", "has commits that upstream doesn't", "isn't a branch on the fork", "the sync
-  itself failed".
+  **"`<branch>` conflicts with upstream in:"** are yours to try. A **"failed its build, its unit tests or the
+  push"** item goes to step 4a (propose a fix). Hand off every other kind of item (see step 4): "conflicts with the
+  features listed before it", "every one of its commits is already in upstream", "has commits that upstream
+  doesn't", "isn't a branch on the fork", "the sync itself failed".
+- If an earlier comment on this issue already has a proposal or a brief for the *same* failing test or conflict
+  (the fingerprint changes whenever upstream moves), don't post again: just mark the new fingerprint (step 5).
 
 ## 2. For each conflicting feature, try the rebase
 
@@ -144,6 +152,59 @@ If the issue suggests upstream shipped its own version of the feature ("every on
 upstream", or an upstream commit in the list whose title matches the feature), say so first. Retiring a feature
 is the owner's decision.
 
+## 4a. A failing test: propose a fix
+
+Open the run linked in the issue and find the failure:
+
+```sh
+gh run view <run id> -R garrison-shoop/openpilot --log | grep -A25 ' FAILED \| ERROR '
+```
+
+Work out which feature owns the file or behaviour the failure names. For each branch in `automation/features.txt`,
+`git diff --name-only origin/bp-dev...origin/<branch>` lists that feature's files.
+
+Propose a fix only if **all** of these hold. Otherwise hand off (step 4) with your diagnosis and no fix:
+
+1. **The failing test is upstream's**, not one of the feature's own files.
+2. **The failure names a file the feature owns,** and the fix changes only that feature's files.
+3. **No test changes** and no changes to upstream's code. Never make a test pass by skipping or weakening it.
+4. **10 changed lines or fewer.**
+5. **The fix follows a pattern already in upstream's code.** Cite one place it does, e.g. "as
+   `layouts/settings/big_model.py:384` does".
+6. **Nothing safety-critical:** the same paths as the conflict rules.
+
+Build the proposal on the feature rebased onto current upstream:
+
+```sh
+cd ~/bp-fork && git fetch -q origin
+F=<feature>; BASE=$(git rev-parse origin/$F); FP=<fingerprint>
+rm -rf /tmp/prop-$F && git worktree add -q --detach /tmp/prop-$F origin/$F && cd /tmp/prop-$F
+git rebase -q origin/bp-dev        # if this conflicts: abort, and hand off instead
+# make the fix, then:
+python3 -m py_compile <changed .py files>
+python3 -m unittest <dotted name of the failing test>   # if this machine can run it; say so if it can't
+git commit -qam "<area>: <what changed> (proposed by Hermes for issue #<n>)"
+git push -q --no-verify origin HEAD:refs/heads/hermes/proposal-$FP
+```
+
+Comment on the issue with the proposal, so it survives restarts:
+
+```sh
+gh issue comment <n> -R garrison-shoop/openpilot --body "Hermes proposal for $F: <one line>. Branch
+hermes/proposal-$FP. <the diff in a diff code block> <!-- hermes-proposal:$FP feature=$F base=$BASE -->"
+```
+
+Then post the brief (step 4) with these additions:
+
+> **Proposed fix** (branch `hermes/proposal-<fp>`), following `<file:line>`:
+> ```diff
+> (the diff)
+> ```
+> **Checked:** compiles; `<test>` passes locally (or: couldn't run it here, because …).
+> **Reply `apply #<n>`** and I'll push it to `<feature>` and run the sync.
+
+Clean up the worktree. Push nothing else.
+
 ## 5. Mark the fingerprint handled
 
 Whatever happened (fixed, handed off, or failed), comment on the issue so no later run repeats it:
@@ -153,3 +214,18 @@ gh issue comment <number> -R garrison-shoop/openpilot --body "Hermes: <one-line 
 ```
 
 Use the fingerprint from step 1. If the sync later finds a new problem, the fingerprint changes and you'll look again.
+
+## 6. When the owner approves a proposal
+
+When the owner says to apply a proposal (e.g. "apply #15"):
+
+1. Find the newest `<!-- hermes-proposal:FP feature=F base=SHA -->` comment on that issue, and check that the
+   branch `hermes/proposal-FP` exists on the fork.
+2. `git fetch -q origin`. If `origin/F` no longer equals `SHA`, someone or the sync moved the feature since you
+   proposed. Don't push: tell the owner, and propose again on the next run.
+3. Push it: `git push --no-verify --force-with-lease=refs/heads/F:SHA origin origin/hermes/proposal-FP:refs/heads/F`
+4. Run the sync and report as in step 3.
+5. Delete the proposal branch: `git push -q origin :refs/heads/hermes/proposal-FP`.
+
+If the owner rejects it, or asks Claude Code to handle it instead, delete the proposal branch and do nothing else.
+Never apply a proposal without an explicit go-ahead in Discord for that issue.
