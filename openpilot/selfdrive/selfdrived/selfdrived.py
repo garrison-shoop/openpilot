@@ -789,6 +789,13 @@ class SelfdriveD:
 
 def main():
   config_realtime_process(4, Priority.CTRL_HIGH)
+  # BluePilot: on the comma 3X, off core 4, which card and controlsd fill most of at the capped speed
+  from openpilot.common.bluepilot import is_bluepilot
+  if is_bluepilot():
+    from openpilot.common.realtime import set_core_affinity
+    from openpilot.bluepilot.system.hardware.quiet_cooling import selfdrived_core
+    set_core_affinity([selfdrived_core()])
+  # End BluePilot
   s = SelfdriveD()
   s.run()
 

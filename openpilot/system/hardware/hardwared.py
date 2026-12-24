@@ -35,6 +35,9 @@ from openpilot.common.version import terms_version, training_version, get_build_
 from openpilot.bluepilot.system.hardware.jetlink_shutdown import JetlinkShutdown
 from openpilot.bluepilot.system.hardware import companion_power, fan_speed
 # End BluePilot
+# BluePilot: the comma 3X's CPU speed cap and fixed fan speeds
+from openpilot.bluepilot.system.hardware import quiet_cooling
+# End BluePilot
 from openpilot.common.bluepilot import is_bluepilot  # BluePilot: a DC charge OBD session holds the device offroad
 
 ThermalStatus = log.DeviceState.ThermalStatus
@@ -272,6 +275,11 @@ def hardware_thread(end_event, hw_queue) -> None:
   thermal_config = HARDWARE.get_thermal_config()
 
   fan_controller = FanController(int(1./DT_HW))
+  # BluePilot: on the comma 3X, comma's CPU speed cap (lifted while a core is full) and fixed fan speeds
+  quiet = is_bluepilot() and quiet_cooling.supported()
+  cpu_speed_cap = quiet_cooling.CpuSpeedCap() if quiet else None
+  fan_steps = quiet_cooling.FanSteps() if quiet else None
+  # End BluePilot
   chestnut = Chestnut()
   chestnut_status = ChestnutStatus()
   branch = get_short_branch()
@@ -364,6 +372,10 @@ def hardware_thread(end_event, hw_queue) -> None:
     msg.deviceState.maxTempC = all_comp_temp
 
     msg.deviceState.fanSpeedPercentDesired = fan_controller.update(all_comp_temp, onroad_conditions["ignition"])
+    # BluePilot: the comma 3X's fan holds fixed speeds (quiet_cooling.py)
+    if fan_steps is not None:
+      msg.deviceState.fanSpeedPercentDesired = fan_steps.update(all_comp_temp, onroad_conditions["ignition"])
+    # End BluePilot
     # BluePilot: never slower than the least speed set under the fan icon (fan_speed.py); the controller can still go faster
     if is_bluepilot():
       msg.deviceState.fanSpeedPercentDesired = fan_speed.at_least(params, msg.deviceState.fanSpeedPercentDesired)
@@ -454,6 +466,10 @@ def hardware_thread(end_event, hw_queue) -> None:
     if should_pwrsave != pwrsave or (count == 0):
       HARDWARE.set_power_save(should_pwrsave)
     pwrsave = should_pwrsave
+    # BluePilot: after set_power_save, which lifts the cap
+    if cpu_speed_cap is not None:
+      cpu_speed_cap.update(awake=not pwrsave)
+    # End BluePilot
 
     if should_start:
       off_ts = None
