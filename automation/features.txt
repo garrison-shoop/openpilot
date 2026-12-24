@@ -10,3 +10,4 @@
 bp-wip
 bp-egpu
 bp-external-storage
+bp-quiet-fan
