@@ -35,6 +35,9 @@ from openpilot.common.version import terms_version, training_version, get_build_
 from openpilot.bluepilot.system.hardware.jetlink_shutdown import JetlinkShutdown
 from openpilot.bluepilot.system.hardware import companion_power, fan_speed
 # End BluePilot
+# BluePilot: the comma 3X's fixed fan speeds
+from openpilot.bluepilot.system.hardware import fan_steps
+# End BluePilot
 from openpilot.common.bluepilot import is_bluepilot  # BluePilot: a DC charge OBD session holds the device offroad
 
 ThermalStatus = log.DeviceState.ThermalStatus
@@ -272,6 +275,9 @@ def hardware_thread(end_event, hw_queue) -> None:
   thermal_config = HARDWARE.get_thermal_config()
 
   fan_controller = FanController(int(1./DT_HW))
+  # BluePilot: the comma 3X's fan holds fixed speeds
+  fan_steps_3x = fan_steps.FanSteps() if is_bluepilot() and fan_steps.supported() else None
+  # End BluePilot
   chestnut = Chestnut()
   chestnut_status = ChestnutStatus()
   branch = get_short_branch()
@@ -364,6 +370,10 @@ def hardware_thread(end_event, hw_queue) -> None:
     msg.deviceState.maxTempC = all_comp_temp
 
     msg.deviceState.fanSpeedPercentDesired = fan_controller.update(all_comp_temp, onroad_conditions["ignition"])
+    # BluePilot: the comma 3X's fan holds fixed speeds (fan_steps.py)
+    if fan_steps_3x is not None:
+      msg.deviceState.fanSpeedPercentDesired = fan_steps_3x.update(all_comp_temp, onroad_conditions["ignition"])
+    # End BluePilot
     # BluePilot: never slower than the least speed set under the fan icon (fan_speed.py); the controller can still go faster
     if is_bluepilot():
       msg.deviceState.fanSpeedPercentDesired = fan_speed.at_least(params, msg.deviceState.fanSpeedPercentDesired)
