@@ -7,7 +7,9 @@
 # it just follows bp-dev.
 #
 # Retired 2026-12-03: bp-cangps, in favour of upstream's Car GPS fallback (#345).
+#
+# Left out 2026-12-26: bp-quiet-fan (fixed fan speeds on the comma 3X), at the owner's request after an over temp error.
+# Upstream has its own CPU speed cap and selfdrived core move (#838). Not rebased while it isn't listed here.
 bp-wip
 bp-egpu
 bp-external-storage
-bp-quiet-fan
